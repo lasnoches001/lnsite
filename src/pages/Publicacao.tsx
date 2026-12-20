@@ -3,6 +3,7 @@ import { Upload, Cloud, Loader2, Image } from 'lucide-react';
 import { supabase } from '../supabase';
 import JSZip from 'jszip';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getAdminConfig, type R2Config, type TelegramConfig } from '../lib/adminConfig';
 
 export default function Publicacao() {
   const [session, setSession] = useState<any>(null);
@@ -136,25 +137,27 @@ export default function Publicacao() {
       return;
     }
 
+    let r2Config: R2Config | null = null;
+    let imgbbApiKeys: string[] = [];
+
     if (provider === 'r2') {
-      const savedR2 = localStorage.getItem('@lasnoches:r2Config');
-      if (!savedR2) {
+      r2Config = await getAdminConfig<R2Config>('r2Config');
+      if (!r2Config) {
         alert("Credenciais do R2 não encontradas! Vá na aba Painel e salve as configurações do Cloudflare R2 primeiro.");
         return;
       }
-      const r2Config = JSON.parse(savedR2);
       if (!r2Config.accountId || !r2Config.accessKeyId || !r2Config.secretAccessKey || !r2Config.bucketName) {
         alert("As configurações do R2 estão incompletas. Verifique a aba Painel.");
         return;
       }
     } else if (provider === 'imgbb') {
-      const savedImgbb = localStorage.getItem('@lasnoches:imgbbKeys');
+      const savedImgbb = await getAdminConfig<string>('imgbbKeys');
       if (!savedImgbb || !savedImgbb.trim()) {
         alert("Nenhuma chave do ImgBB configurada! Vá na aba Configurações e adicione suas chaves.");
         return;
       }
-      const keys = savedImgbb.split('\n').map(k => k.trim()).filter(k => k);
-      if (keys.length === 0) {
+      imgbbApiKeys = savedImgbb.split('\n').map(k => k.trim()).filter(k => k);
+      if (imgbbApiKeys.length === 0) {
         alert("Chaves do ImgBB inválidas. Adicione pelo menos uma chave na aba Configurações.");
         return;
       }
@@ -182,11 +185,8 @@ export default function Publicacao() {
       const obraSelecionada = obras.find(o => o.id.toString() === obraId);
       const safeObraName = obraSelecionada?.titulo.replace(/[^a-z0-9]/gi, '_').toLowerCase();
 
-      if (provider === 'r2') {
+      if (provider === 'r2' && r2Config) {
         // 2. Configurar o Cliente do S3 (Cloudflare R2)
-        const savedR2 = localStorage.getItem('@lasnoches:r2Config');
-        const r2Config = JSON.parse(savedR2!);
-        
         const s3 = new S3Client({
           region: "auto",
           endpoint: `https://${r2Config.accountId}.r2.cloudflarestorage.com`,
@@ -237,8 +237,6 @@ export default function Publicacao() {
         }
       } else if (provider === 'imgbb') {
         // Upload rotativo para ImgBB
-        const savedImgbb = localStorage.getItem('@lasnoches:imgbbKeys');
-        const imgbbApiKeys = savedImgbb!.split('\n').map(k => k.trim()).filter(k => k);
         let keyIndex = 0;
 
         for (let i = 0; i < imageFiles.length; i++) {
@@ -298,9 +296,8 @@ export default function Publicacao() {
       if (dbError) throw dbError;
 
       // 5. Automação do Telegram
-      const savedTelegram = localStorage.getItem('@lasnoches:telegramConfig');
-      if (savedTelegram) {
-        const tgConfig = JSON.parse(savedTelegram);
+      const tgConfig = await getAdminConfig<TelegramConfig>('telegramConfig');
+      if (tgConfig) {
         if (tgConfig.ativo && tgConfig.token && tgConfig.chatId) {
           try {
             setStatusText('Enviando notificação no Telegram...');

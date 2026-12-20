@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
 import { Plus, BookOpen, Database, Trash2, LogOut, UploadCloud, MessageCircle, Send, Power, Image } from 'lucide-react';
 import Publicacao from './Publicacao';
+import { loadAllAdminConfigs, saveAdminConfig, type R2Config, type TelegramConfig } from '../lib/adminConfig';
 
 export default function Painel() {
   const [activeTab, setActiveTab] = useState<'obras' | 'publicacao' | 'config'>('obras');
@@ -21,7 +22,7 @@ export default function Painel() {
     capa_url: ''
   });
 
-  const [r2Config, setR2Config] = useState({
+  const [r2Config, setR2Config] = useState<R2Config>({
     accountId: '',
     accessKeyId: '',
     secretAccessKey: '',
@@ -29,41 +30,55 @@ export default function Painel() {
     bucketName: ''
   });
 
-  const [telegramConfig, setTelegramConfig] = useState({
+  const [telegramConfig, setTelegramConfig] = useState<TelegramConfig>({
     ativo: false,
     token: '',
     chatId: '',
     topicId: '',
-    siteUrl: 'https://',
+    siteUrl: 'https://lnsite-web.vercel.app',
     mensagem: '📚 Novo capítulo disponível!\n\n📖 {work_name} — Cap. {chapter_number}\n\nLeia agora: {chapter_url}'
   });
 
   const [imgbbKeys, setImgbbKeys] = useState('');
 
+  const carregarConfiguracoes = async () => {
+    const configs = await loadAllAdminConfigs();
+    if (configs.r2Config) setR2Config(configs.r2Config);
+    if (configs.imgbbKeys !== null) setImgbbKeys(configs.imgbbKeys);
+    if (configs.telegramConfig) setTelegramConfig(configs.telegramConfig);
+  };
+
   useEffect(() => {
-    const savedR2 = localStorage.getItem('@lasnoches:r2Config');
-    if (savedR2) setR2Config(JSON.parse(savedR2));
-    
-    const savedImgbb = localStorage.getItem('@lasnoches:imgbbKeys');
-    if (savedImgbb) setImgbbKeys(savedImgbb);
-    
-    const savedTelegram = localStorage.getItem('@lasnoches:telegramConfig');
-    if (savedTelegram) setTelegramConfig(JSON.parse(savedTelegram));
-  }, []);
+    if (session) {
+      carregarConfiguracoes();
+    }
+  }, [session]);
 
-  const handleSalvarR2 = () => {
-    localStorage.setItem('@lasnoches:r2Config', JSON.stringify(r2Config));
-    alert('Credenciais do Cloudflare R2 salvas com segurança no seu navegador!');
+  const handleSalvarR2 = async () => {
+    try {
+      await saveAdminConfig('r2Config', r2Config);
+      alert('Credenciais do Cloudflare R2 salvas no Supabase para todos os administradores!');
+    } catch (e: any) {
+      alert('Erro ao salvar R2 no Supabase (verifique se a tabela "configuracoes" foi criada): ' + e.message);
+    }
   };
 
-  const handleSalvarImgbb = () => {
-    localStorage.setItem('@lasnoches:imgbbKeys', imgbbKeys);
-    alert('Chaves do ImgBB salvas com segurança!');
+  const handleSalvarImgbb = async () => {
+    try {
+      await saveAdminConfig('imgbbKeys', imgbbKeys);
+      alert('Chaves do ImgBB salvas no Supabase para todos os administradores!');
+    } catch (e: any) {
+      alert('Erro ao salvar ImgBB no Supabase (verifique se a tabela "configuracoes" foi criada): ' + e.message);
+    }
   };
 
-  const handleSalvarTelegram = () => {
-    localStorage.setItem('@lasnoches:telegramConfig', JSON.stringify(telegramConfig));
-    alert('Configurações do Telegram salvas com segurança!');
+  const handleSalvarTelegram = async () => {
+    try {
+      await saveAdminConfig('telegramConfig', telegramConfig);
+      alert('Configurações do Telegram salvas no Supabase para todos os administradores!');
+    } catch (e: any) {
+      alert('Erro ao salvar Telegram no Supabase (verifique se a tabela "configuracoes" foi criada): ' + e.message);
+    }
   };
 
   const handleTesteTelegram = async () => {
