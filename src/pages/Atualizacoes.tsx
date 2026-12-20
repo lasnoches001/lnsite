@@ -4,17 +4,22 @@ import { Link } from 'react-router-dom';
 
 export default function Atualizacoes() {
   const [updates, setUpdates] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchUpdates() {
-      // Puxa os ultimos 20 capitulos lançados e junta com a tabela obras para pegar a capa e titulo
-      const { data } = await supabase
-        .from('capitulos')
-        .select('*, obras(titulo, capa_url)')
-        .order('created_at', { ascending: false })
-        .limit(20);
-        
-      if (data) setUpdates(data);
+      try {
+        // Puxa os ultimos 20 capitulos lançados e junta com a tabela obras para pegar a capa e titulo
+        const { data } = await supabase
+          .from('capitulos')
+          .select('*, obras(titulo, capa_url)')
+          .order('created_at', { ascending: false })
+          .limit(20);
+          
+        if (data) setUpdates(data);
+      } finally {
+        setLoading(false);
+      }
     }
     fetchUpdates();
   }, []);
@@ -24,7 +29,9 @@ export default function Atualizacoes() {
       <h1 className="font-display text-4xl uppercase tracking-wide text-white mb-8">Atualizações Recentes</h1>
       
       <div className="flex flex-col space-y-4">
-        {updates.length === 0 ? (
+        {loading ? (
+          <p className="text-lasnoches-textDim font-oswald uppercase">Carregando atualizações...</p>
+        ) : updates.length === 0 ? (
           <p className="text-lasnoches-textDim font-oswald uppercase">Nenhum capítulo lançado ainda.</p>
         ) : (
           updates.map((cap) => (

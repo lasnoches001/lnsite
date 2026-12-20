@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Navbar() {
   const location = useLocation();
   const { user, signOut } = useAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   const isAdmin = !!user; // Admin verdadeiro via Supabase
 
@@ -57,7 +59,49 @@ export default function Navbar() {
               )}
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="md:hidden text-lasnoches-textDim hover:text-white transition-colors p-2"
+            aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-lasnoches-border py-3 flex flex-col space-y-3">
+            {navLinks.map((link) => {
+              const isActive = location.pathname.startsWith(link.path);
+              return (
+                <Link
+                  key={link.name}
+                  to={link.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`font-sans text-xs uppercase tracking-[0.15em] py-1 transition-colors ${
+                    isActive
+                      ? 'text-lasnoches-accent'
+                      : 'text-lasnoches-textDim hover:text-lasnoches-accent'
+                  }`}
+                >
+                  {link.name}
+                </Link>
+              );
+            })}
+            {isAdmin && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  signOut();
+                }}
+                className="flex items-center gap-2 font-sans text-xs uppercase tracking-[0.15em] text-lasnoches-textDim hover:text-white py-1 text-left"
+              >
+                <LogOut className="w-4 h-4" /> Sair
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </nav>
   );

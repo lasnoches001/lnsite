@@ -63,7 +63,7 @@ export default function Leitura() {
         .from('capitulos')
         .select('*')
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
       if (capData) {
         setCapitulo(capData);
@@ -75,7 +75,7 @@ export default function Leitura() {
           .from('obras')
           .select('*')
           .eq('id', capData.obra_id)
-          .single();
+          .maybeSingle();
         if (obraData) setObra(obraData);
 
         // Buscar proximo capitulo
@@ -86,7 +86,7 @@ export default function Leitura() {
           .gt('numero', capData.numero)
           .order('numero', { ascending: true })
           .limit(1)
-          .single();
+          .maybeSingle();
         if (proxCapData) setProximoCapitulo(proxCapData);
       }
       setLoading(false);
@@ -153,24 +153,24 @@ export default function Leitura() {
         </h1>
 
         {/* Barra de Controles de Modo de Visualização */}
-        <div className="w-full bg-[#111] border border-[#222] rounded flex justify-center items-center py-2 gap-4 md:gap-8 text-sm font-oswald uppercase tracking-widest">
+        <div className="w-full bg-[#111] border border-[#222] rounded flex justify-center items-center py-2 px-2 gap-2 sm:gap-4 md:gap-8 text-xs sm:text-sm font-oswald uppercase tracking-wider sm:tracking-widest">
           <button 
             onClick={() => setViewMode('vertical')}
-            className={`px-4 py-1.5 rounded transition-colors ${viewMode === 'vertical' ? 'bg-white text-black font-bold' : 'text-lasnoches-textDim hover:text-white'}`}
+            className={`px-3 sm:px-4 py-1.5 rounded transition-colors whitespace-nowrap ${viewMode === 'vertical' ? 'bg-white text-black font-bold' : 'text-lasnoches-textDim hover:text-white'}`}
           >
             Vertical
           </button>
           <button 
             onClick={() => setViewMode('ltr')}
-            className={`px-4 py-1.5 rounded transition-colors flex items-center gap-2 ${viewMode === 'ltr' ? 'bg-white text-black font-bold' : 'text-lasnoches-textDim hover:text-white'}`}
+            className={`px-3 sm:px-4 py-1.5 rounded transition-colors whitespace-nowrap ${viewMode === 'ltr' ? 'bg-white text-black font-bold' : 'text-lasnoches-textDim hover:text-white'}`}
           >
-            <span>&rarr;</span> Esq &rarr; Dir
+            Esq &rarr; Dir
           </button>
           <button 
             onClick={() => setViewMode('rtl')}
-            className={`px-4 py-1.5 rounded transition-colors flex items-center gap-2 ${viewMode === 'rtl' ? 'bg-white text-black font-bold' : 'text-lasnoches-textDim hover:text-white'}`}
+            className={`px-3 sm:px-4 py-1.5 rounded transition-colors whitespace-nowrap ${viewMode === 'rtl' ? 'bg-white text-black font-bold' : 'text-lasnoches-textDim hover:text-white'}`}
           >
-            <span>&larr;</span> Dir &larr; Esq
+            Dir &larr; Esq
           </button>
         </div>
       </div>
@@ -202,21 +202,21 @@ export default function Leitura() {
 
             {(viewMode === 'ltr' || viewMode === 'rtl') && (
               <div className="w-full flex flex-col items-center">
-                <div className="flex justify-between w-full mb-4 px-4">
+                <div className="flex justify-between items-center w-full mb-4 px-2 sm:px-4 gap-2">
                   <button 
                     onClick={viewMode === 'ltr' ? handlePrevPage : handleNextPage} 
                     disabled={viewMode === 'ltr' ? currentPage === 0 : currentPage === paginas.length - 1}
-                    className="text-white disabled:text-lasnoches-border disabled:opacity-50 font-oswald uppercase tracking-widest hover:text-lasnoches-cero transition-colors px-4 py-2"
+                    className="text-white disabled:text-lasnoches-border disabled:opacity-50 font-oswald uppercase tracking-widest hover:text-lasnoches-cero transition-colors px-2 sm:px-4 py-2 text-sm sm:text-base whitespace-nowrap"
                   >
                     Anterior
                   </button>
-                  <span className="text-lasnoches-textDim font-oswald my-auto">
+                  <span className="text-lasnoches-textDim font-oswald text-sm sm:text-base whitespace-nowrap">
                     Página {currentPage + 1} de {paginas.length}
                   </span>
                   <button 
                     onClick={viewMode === 'ltr' ? handleNextPage : handlePrevPage} 
                     disabled={viewMode === 'ltr' ? currentPage === paginas.length - 1 : currentPage === 0}
-                    className="text-white disabled:text-lasnoches-border disabled:opacity-50 font-oswald uppercase tracking-widest hover:text-lasnoches-cero transition-colors px-4 py-2"
+                    className="text-white disabled:text-lasnoches-border disabled:opacity-50 font-oswald uppercase tracking-widest hover:text-lasnoches-cero transition-colors px-2 sm:px-4 py-2 text-sm sm:text-base whitespace-nowrap"
                   >
                     Próxima
                   </button>

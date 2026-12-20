@@ -5,22 +5,27 @@ import { Link } from 'react-router-dom';
 export default function Obras() {
   const [activeTab, setActiveTab] = useState<'Mangás' | 'Novels'>('Mangás');
   const [obras, setObras] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchObras() {
-      const { data: obrasData, error } = await supabase.from('obras').select('*');
-      if (error) {
-        console.error("Erro ao buscar obras:", error);
-      } else if (obrasData) {
-        // Buscar apenas os IDs das obras nos capítulos para fazer a contagem
-        const { data: capsData } = await supabase.from('capitulos').select('obra_id');
-        
-        const obrasComContagem = obrasData.map((obra) => {
-          const count = capsData ? capsData.filter((cap) => cap.obra_id === obra.id).length : 0;
-          return { ...obra, capCount: count };
-        });
-        
-        setObras(obrasComContagem);
+      try {
+        const { data: obrasData, error } = await supabase.from('obras').select('*');
+        if (error) {
+          console.error("Erro ao buscar obras:", error);
+        } else if (obrasData) {
+          // Buscar apenas os IDs das obras nos capítulos para fazer a contagem
+          const { data: capsData } = await supabase.from('capitulos').select('obra_id');
+          
+          const obrasComContagem = obrasData.map((obra) => {
+            const count = capsData ? capsData.filter((cap) => cap.obra_id === obra.id).length : 0;
+            return { ...obra, capCount: count };
+          });
+          
+          setObras(obrasComContagem);
+        }
+      } finally {
+        setLoading(false);
       }
     }
     fetchObras();
@@ -54,7 +59,9 @@ export default function Obras() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-        {obrasFiltradas.length === 0 ? (
+        {loading ? (
+          <p className="text-lasnoches-textDim col-span-full">Carregando obras...</p>
+        ) : obrasFiltradas.length === 0 ? (
           <p className="text-lasnoches-textDim col-span-full">Nenhuma obra encontrada nesta categoria.</p>
         ) : (
           obrasFiltradas.map((obra) => {
