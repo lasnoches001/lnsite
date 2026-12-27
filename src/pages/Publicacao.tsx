@@ -44,7 +44,7 @@ export default function Publicacao() {
 
   const handleEditSelect = (capId: string) => {
     setCapituloEditId(capId);
-    const cap = capitulosObra.find(c => c.id === capId);
+    const cap = capitulosObra.find(c => String(c.id) === String(capId));
     if (cap) {
       setVolume(cap.volume?.toString() || '');
       setNumero(cap.numero?.toString() || '');

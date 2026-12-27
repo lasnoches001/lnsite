@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { Plus, BookOpen, Database, Trash2, LogOut, UploadCloud, MessageCircle, Send, Power, Image } from 'lucide-react';
+import { Plus, BookOpen, Database, Trash2, LogOut, UploadCloud, MessageCircle, Send, Power, Image, Pencil, ListOrdered, Check } from 'lucide-react';
 import Publicacao from './Publicacao';
 import { loadAllAdminConfigs, saveAdminConfig, type R2Config, type TelegramConfig } from '../lib/adminConfig';
 
@@ -13,7 +13,13 @@ export default function Painel() {
   const [loading, setLoading] = useState(true);
   
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingObraId, setEditingObraId] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
+
+  const [chaptersModalObra, setChaptersModalObra] = useState<any>(null);
+  const [obraChapters, setObraChapters] = useState<any[]>([]);
+  const [loadingChapters, setLoadingChapters] = useState(false);
+  const [savingChapterId, setSavingChapterId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     titulo: '',
     sinopse: '',
@@ -150,15 +156,95 @@ export default function Painel() {
     await supabase.auth.signOut();
   };
 
+  const openNewObraModal = () => {
+    setEditingObraId(null);
+    setFormData({ titulo: '', sinopse: '', status: 'Em Lançamento', tipo: 'Mangá', capa_url: '' });
+    setModalOpen(true);
+  };
+
+  const openEditObraModal = (obra: any) => {
+    setEditingObraId(obra.id);
+    setFormData({
+      titulo: obra.titulo || '',
+      sinopse: obra.sinopse || '',
+      status: obra.status || 'Em Lançamento',
+      tipo: obra.tipo || 'Mangá',
+      capa_url: obra.capa_url || '',
+    });
+    setModalOpen(true);
+  };
+
+  const openChaptersModal = async (obra: any) => {
+    setChaptersModalObra(obra);
+    setLoadingChapters(true);
+    const { data, error } = await supabase
+      .from('capitulos')
+      .select('id, obra_id, volume, numero, titulo')
+      .eq('obra_id', obra.id)
+      .order('numero', { ascending: false });
+    if (error) {
+      alert('Erro ao carregar capítulos: ' + error.message);
+      setObraChapters([]);
+    } else {
+      setObraChapters(data || []);
+    }
+    setLoadingChapters(false);
+  };
+
+  const handleChapterFieldChange = (capId: number, field: 'volume' | 'numero' | 'titulo', value: string) => {
+    setObraChapters((prev) =>
+      prev.map((c) => (c.id === capId ? { ...c, [field]: value } : c))
+    );
+  };
+
+  const handleSaveChapter = async (cap: any) => {
+    const volNum = parseFloat(String(cap.volume ?? '').replace(',', '.'));
+    const capNum = parseFloat(String(cap.numero ?? '').replace(',', '.'));
+    if (Number.isNaN(volNum) || Number.isNaN(capNum)) {
+      alert('Preencha um volume e número válidos.');
+      return;
+    }
+    setSavingChapterId(cap.id);
+    const { error } = await supabase
+      .from('capitulos')
+      .update({
+        volume: volNum,
+        numero: capNum,
+        titulo: cap.titulo?.trim() ? cap.titulo.trim() : null,
+      })
+      .eq('id', cap.id);
+    setSavingChapterId(null);
+    if (error) {
+      alert('Erro ao atualizar capítulo: ' + error.message);
+    } else {
+      alert(`Capítulo ${capNum} atualizado!`);
+    }
+  };
+
+  const handleDeleteChapter = async (cap: any) => {
+    if (!confirm(`Excluir definitivamente o Capítulo ${cap.numero}?`)) return;
+    setSavingChapterId(cap.id);
+    const { error } = await supabase.from('capitulos').delete().eq('id', cap.id);
+    setSavingChapterId(null);
+    if (error) {
+      alert('Erro ao excluir capítulo: ' + error.message);
+    } else {
+      setObraChapters((prev) => prev.filter((c) => c.id !== cap.id));
+    }
+  };
+
   const handleSalvarObra = async (e: React.FormEvent) => {
     e.preventDefault();
     setSalvando(true);
-    const { error } = await supabase.from('obras').insert([formData]);
+    const { error } = editingObraId !== null
+      ? await supabase.from('obras').update(formData).eq('id', editingObraId)
+      : await supabase.from('obras').insert([formData]);
     if (error) {
       alert("Erro ao salvar: " + error.message);
     } else {
-      alert("Sucesso! Obra salva no banco.");
+      alert(editingObraId !== null ? "Sucesso! Obra atualizada no banco." : "Sucesso! Obra salva no banco.");
       setModalOpen(false);
+      setEditingObraId(null);
       setFormData({ titulo: '', sinopse: '', status: 'Em Lançamento', tipo: 'Mangá', capa_url: '' });
       fetchObras();
     }
@@ -265,7 +351,7 @@ export default function Painel() {
                 Suas Obras
               </h2>
               <button
-                onClick={() => setModalOpen(true)}
+                onClick={openNewObraModal}
                 className="bg-lasnoches-accent text-black px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.25em] hover:bg-white transition-colors flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Nova Obra
@@ -304,7 +390,19 @@ export default function Painel() {
                             {obra.status}
                           </span>
                         </td>
-                        <td className="p-4 text-right">
+                        <td className="p-4 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => openChaptersModal(obra)}
+                            className="text-lasnoches-textDim hover:text-lasnoches-accent px-3 py-1.5 border border-transparent hover:border-lasnoches-accent/40 transition-colors inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] mr-1"
+                          >
+                            <ListOrdered className="w-3.5 h-3.5" /> Capítulos
+                          </button>
+                          <button
+                            onClick={() => openEditObraModal(obra)}
+                            className="text-lasnoches-textDim hover:text-lasnoches-accent px-3 py-1.5 border border-transparent hover:border-lasnoches-accent/40 transition-colors inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] mr-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Editar
+                          </button>
                           <button
                             onClick={async () => {
                               if (confirm(`Excluir a obra "${obra.titulo}"?`)) {
@@ -488,6 +586,104 @@ export default function Painel() {
         )}
       </div>
 
+      {chaptersModalObra && (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
+          <div className="bg-lasnoches-surface border border-lasnoches-border w-full max-w-3xl max-h-[85vh] flex flex-col p-5 sm:p-6 relative">
+            <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-3 h-[1px] bg-lasnoches-accent" />
+            <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-[1px] h-3 bg-lasnoches-accent" />
+            <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-3 h-[1px] bg-lasnoches-accent" />
+            <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-[1px] h-3 bg-lasnoches-accent" />
+            <button
+              onClick={() => setChaptersModalObra(null)}
+              className="absolute top-4 right-4 text-lasnoches-textDim hover:text-white p-2"
+            >
+              ✕
+            </button>
+            <p className="text-[10px] font-bold tracking-[0.35em] uppercase text-lasnoches-accent mb-1">
+              Gerenciar Capítulos
+            </p>
+            <h2 className="font-display text-2xl uppercase tracking-[0.06em] text-white mb-5">
+              {chaptersModalObra.titulo}
+            </h2>
+
+            <div className="overflow-y-auto flex-1 pr-1 space-y-3">
+              {loadingChapters ? (
+                <p className="text-lasnoches-textDim text-xs uppercase tracking-[0.25em] py-8 text-center">
+                  Carregando capítulos...
+                </p>
+              ) : obraChapters.length === 0 ? (
+                <p className="text-lasnoches-textDim text-xs uppercase tracking-[0.25em] py-8 text-center">
+                  Nenhum capítulo cadastrado nesta obra.
+                </p>
+              ) : (
+                obraChapters.map((cap) => (
+                  <div
+                    key={cap.id}
+                    className="border border-lasnoches-border bg-[#050505] p-3 grid grid-cols-12 gap-2 sm:gap-3 items-end"
+                  >
+                    <div className="col-span-4 sm:col-span-2">
+                      <label className="block text-[9px] font-bold uppercase tracking-[0.2em] text-lasnoches-textDim mb-1">
+                        Volume
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={cap.volume ?? ''}
+                        onChange={(e) => handleChapterFieldChange(cap.id, 'volume', e.target.value)}
+                        className="w-full bg-lasnoches-surface border border-lasnoches-border text-white px-2.5 py-2 text-xs focus:outline-none focus:border-lasnoches-accent"
+                      />
+                    </div>
+                    <div className="col-span-4 sm:col-span-2">
+                      <label className="block text-[9px] font-bold uppercase tracking-[0.2em] text-lasnoches-textDim mb-1">
+                        Nº Cap
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={cap.numero ?? ''}
+                        onChange={(e) => handleChapterFieldChange(cap.id, 'numero', e.target.value)}
+                        className="w-full bg-lasnoches-surface border border-lasnoches-border text-white px-2.5 py-2 text-xs focus:outline-none focus:border-lasnoches-accent"
+                      />
+                    </div>
+                    <div className="col-span-12 sm:col-span-5">
+                      <label className="block text-[9px] font-bold uppercase tracking-[0.2em] text-lasnoches-textDim mb-1">
+                        Título
+                      </label>
+                      <input
+                        type="text"
+                        value={cap.titulo ?? ''}
+                        onChange={(e) => handleChapterFieldChange(cap.id, 'titulo', e.target.value)}
+                        placeholder="Sem título"
+                        className="w-full bg-lasnoches-surface border border-lasnoches-border text-white px-2.5 py-2 text-xs focus:outline-none focus:border-lasnoches-accent"
+                      />
+                    </div>
+                    <div className="col-span-12 sm:col-span-3 flex items-center justify-end gap-2 pt-1 sm:pt-0">
+                      <button
+                        type="button"
+                        disabled={savingChapterId === cap.id}
+                        onClick={() => handleSaveChapter(cap)}
+                        className="flex-1 sm:flex-initial bg-lasnoches-accent text-black px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] hover:bg-white transition-colors inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" /> Salvar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingChapterId === cap.id}
+                        onClick={() => handleDeleteChapter(cap)}
+                        className="border border-lasnoches-border text-lasnoches-blood hover:border-lasnoches-blood px-2.5 py-2 text-[10px] font-bold uppercase transition-colors disabled:opacity-50"
+                        title="Excluir capítulo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {modalOpen && (
         <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4">
           <div className="bg-lasnoches-surface border border-lasnoches-border w-full max-w-xl p-6 relative">
@@ -495,8 +691,10 @@ export default function Painel() {
             <span className="pointer-events-none absolute -top-[1px] -left-[1px] w-[1px] h-3 bg-lasnoches-accent" />
             <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-3 h-[1px] bg-lasnoches-accent" />
             <span className="pointer-events-none absolute -bottom-[1px] -right-[1px] w-[1px] h-3 bg-lasnoches-accent" />
-            <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-lasnoches-textDim hover:text-white p-2">✕</button>
-            <h2 className="font-display text-2xl uppercase tracking-[0.06em] text-white mb-6">Cadastrar Obra</h2>
+            <button onClick={() => { setModalOpen(false); setEditingObraId(null); }} className="absolute top-4 right-4 text-lasnoches-textDim hover:text-white p-2">✕</button>
+            <h2 className="font-display text-2xl uppercase tracking-[0.06em] text-white mb-6">
+              {editingObraId !== null ? 'Editar Obra' : 'Cadastrar Obra'}
+            </h2>
             <form onSubmit={handleSalvarObra} className="space-y-4">
               <input required value={formData.titulo} onChange={e => setFormData({...formData, titulo: e.target.value})} placeholder="Nome da Obra" className="w-full bg-[#050505] border border-lasnoches-border text-white p-3 text-sm focus:outline-none focus:border-lasnoches-accent" />
               <textarea required rows={3} value={formData.sinopse} onChange={e => setFormData({...formData, sinopse: e.target.value})} placeholder="Sinopse..." className="w-full bg-[#050505] border border-lasnoches-border text-white p-3 text-sm focus:outline-none focus:border-lasnoches-accent resize-none" />
@@ -516,7 +714,7 @@ export default function Painel() {
               </div>
               <input required value={formData.capa_url} onChange={e => setFormData({...formData, capa_url: e.target.value})} placeholder="URL da Capa" className="w-full bg-[#050505] border border-lasnoches-border text-white p-3 text-sm focus:outline-none focus:border-lasnoches-accent" />
               <button disabled={salvando} type="submit" className="w-full bg-lasnoches-accent text-black text-xs font-bold uppercase tracking-[0.3em] py-3.5 hover:bg-white transition-colors mt-6">
-                {salvando ? 'Salvando...' : 'Cadastrar'}
+                {salvando ? 'Salvando...' : (editingObraId !== null ? 'Salvar Alterações' : 'Cadastrar')}
               </button>
             </form>
           </div>

@@ -57,9 +57,12 @@ export default function ObraDetalhes() {
     chaptersToDisplay.sort((a, b) => a.numero - b.numero);
   }
 
-  // Agrupar por volume (a cada 10 capítulos = 1 volume para simulação, já que não há coluna volume)
+  // Agrupar pelo volume real salvo no banco (com fallback para blocos de 10 se vazio)
   const groupedByVolume = chaptersToDisplay.reduce((acc, cap) => {
-    const vol = Math.max(1, Math.ceil(cap.numero / 10));
+    const vol =
+      cap.volume !== null && cap.volume !== undefined && cap.volume !== ''
+        ? Number(cap.volume)
+        : Math.max(1, Math.ceil(cap.numero / 10));
     if (!acc[vol]) acc[vol] = [];
     acc[vol].push(cap);
     return acc;
@@ -168,7 +171,7 @@ export default function ObraDetalhes() {
           </p>
         ) : filterType === 'volume' ? (
           Object.entries(groupedByVolume)
-            .reverse()
+            .sort((a, b) => Number(b[0]) - Number(a[0]))
             .map(([vol, caps]) => {
               const isCollapsed = collapsedVolumes[vol] || false;
               const volCaps = caps as any[];
